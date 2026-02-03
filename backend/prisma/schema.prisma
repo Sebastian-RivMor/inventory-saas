@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- EMPRESA Y USUARIOS ---
+
+model Company {
+  id               String            @id @default(uuid())
+  name             String
+  taxId            String            @unique
+  status           String            @default("active")
+  users            User[]
+  products         Product[]
+  batches          Batch[]
+  movements        Movement[]
+  businessPartners BusinessPartner[]
+  orders           Order[]
+  createdAt        DateTime          @default(now())
+}
+
+model User {
+  id        String     @id @default(uuid())
+  email     String     @unique
+  role      Role       @default(OPERADOR)
+  companyId String
+  company   Company    @relation(fields: [companyId], references: [id])
+  movements Movement[]
+  orders    Order[]
+}
+
+enum Role {
+  ADMIN_EMPRESA
+  JEFE_ALMACEN
+  OPERADOR
+  AUDITOR
+}
+
+// --- SOCIOS (CLIENTES / PROVEEDORES) ---
+
+model BusinessPartner {
+  id        String     @id @default(uuid())
+  name      String
+  taxId     String
+  type      BPType
+  email     String?
+  phone     String?
+  address   String?
+  companyId String
+  company   Company    @relation(fields: [companyId], references: [id])
+  orders    Order[]
+  movements Movement[]
+  createdAt DateTime   @default(now())
+
+  @@unique([companyId, taxId])
+}
+
+enum BPType {
+  CUSTOMER
+  SUPPLIER
+}
+
+// --- ORDENES (COMPRAS / VENTAS) ---
+
+model Order {
+  id                String          @id @default(uuid())
+  orderNumber       String
+  type              OrderType
+  status            OrderStatus     @default(PENDING)
+  date              DateTime        @default(now())
+  expectedDate      DateTime?
+  totalAmount       Decimal         @default(0)
+  companyId         String
+  company           Company         @relation(fields: [companyId], references: [id])
+  userId            String
+  user              User            @relation(fields: [userId], references: [id])
+  businessPartnerId String
+  businessPartner   BusinessPartner @relation(fields: [businessPartnerId], references: [id])
+  items             OrderItem[]
+  movements         Movement[]
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  quantity  Decimal
+  price     Decimal
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+}
+
+enum OrderType {
+  PURCHASE
+  SALE
+}
+
+enum OrderStatus {
+  PENDING
+  PARTIAL
+  COMPLETED
+  CANCELLED
+}
+
+// --- INVENTARIO ---
+
+model Product {
+  id          String      @id @default(uuid())
+  skuCode     String
+  description String
+  companyId   String
+  company     Company     @relation(fields: [companyId], references: [id])
+  batches     Batch[]
+  movements   Movement[]
+  orderItems  OrderItem[]
+
+  @@unique([companyId, skuCode])
+}
+
+model Batch {
+  id              String     @id @default(uuid())
+  batchCode       String
+  quantity        Decimal    @default(0)
+  initialQuantity Decimal
+  entryDate       DateTime   @default(now())
+  expiryDate      DateTime?
+  unitPrice       Decimal
+  totalPrice      Decimal
+  location        String
+  productId       String
+  product         Product    @relation(fields: [productId], references: [id])
+  companyId       String
+  company         Company    @relation(fields: [companyId], references: [id])
+  movements       Movement[]
+  createdAt       DateTime   @default(now())
+}
+
+model Movement {
+  id                String           @id @default(uuid())
+  type              MovementType
+  quantity          Decimal
+  userId            String
+  user              User             @relation(fields: [userId], references: [id])
+  batchId           String
+  batch             Batch            @relation(fields: [batchId], references: [id])
+  productId         String
+  product           Product          @relation(fields: [productId], references: [id])
+  companyId         String
+  company           Company          @relation(fields: [companyId], references: [id])
+  
+  orderId           String?
+  order             Order?           @relation(fields: [orderId], references: [id])
+  businessPartnerId String?
+  businessPartner   BusinessPartner? @relation(fields: [businessPartnerId], references: [id])
+  
+  client            String?
+
+  createdAt         DateTime         @default(now())
+}
+
+enum MovementType {
+  INGRESO
+  SALIDA
+  AJUSTE
+}

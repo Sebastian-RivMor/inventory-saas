@@ -1,0 +1,41 @@
+import api from './api';
+import { COMPANY_ID, USER_ID } from '../lib/constants';
+
+// Definimos los tipos de datos para que TypeScript nos ayude (Intellisense)
+export interface Batch {
+  id: string;
+  batchCode: string;
+  quantity: number; // Prisma devuelve Decimal como string a veces, pero lo trataremos como number
+  unitPrice: number;
+  expiryDate?: string;
+  location?: string;
+}
+
+export interface Product {
+  id: string;
+  skuCode: string;
+  description: string;
+  batches: Batch[];
+}
+
+export const InventoryService = {
+  // Función para traer todo el inventario de la empresa
+  getAll: async (): Promise<Product[]> => {
+    const response = await api.get(`/inventory?companyId=${COMPANY_ID}`);
+    return response.data;
+  },
+
+  registerExit: async (skuCode: string, quantity: number) => {
+    const payload = {
+      companyId: COMPANY_ID,
+      userId: USER_ID,
+      skuCode: skuCode,
+      quantity: Number(quantity),
+      client: "Cliente Mostrador" // Podríamos hacerlo dinámico después
+    };
+    
+    // Llamamos al endpoint "inteligente" que aplica FIFO
+    const response = await api.post('/inventory/exit', payload);
+    return response.data;
+  }
+};
