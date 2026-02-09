@@ -6,6 +6,7 @@ import { PrismaService } from './prisma.service';
 import { InventoryModule } from './inventory/inventory.module';
 import { BusinessPartnerModule } from './business-partner/business-partner.module';
 import { OrderModule } from './order/order.module';
+import { NotificationModule } from './notification/notification.module';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { OrderModule } from './order/order.module';
     // isGlobal: true hace que el .env esté disponible en toda la app.
     ConfigModule.forRoot({ isGlobal: true }), 
     
-    InventoryModule, BusinessPartnerModule, OrderModule,
+    InventoryModule, BusinessPartnerModule, OrderModule, NotificationModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],

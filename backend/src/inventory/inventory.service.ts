@@ -1,11 +1,18 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
-import { RegisterEntryDto } from './dto/register-entry.dto'; // <--- OJO: Usamos el nuevo
+import { RegisterEntryDto } from './dto/register-entry.dto';
 import { CreateExitDto } from './dto/create-exit.dto';
+import { NotificationService } from '../notification/notification.service'; // Import NotificationService
+import { Prisma } from '@prisma/client'; // Import Prisma for Decimal type
 
 @Injectable()
 export class InventoryService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    // Use forwardRef to avoid circular dependency issues if NotificationService ever needs InventoryService
+    @Inject(forwardRef(() => NotificationService))
+    private notificationService: NotificationService
+  ) {}
 
   // --- MIGO: Entrada de Mercancía (Nivel SAP) ---
   // Esta versión recibe el DTO nuevo con 'orderId' y valida la compra
@@ -68,6 +75,9 @@ export class InventoryService {
       });
     }
 
+    // Check stock levels after the transaction
+    await this.checkStockLevelsAndNotify(dto.productId, dto.companyId, dto.userId);
+
     return { 
       message: 'Recepción Exitosa (MIGO 101)', 
       batch: newBatch, 
@@ -123,11 +133,14 @@ export class InventoryService {
       movements.push(mov);
       remainingQty -= takeQty;
     }
+    
+    // Check stock levels after the transaction
+    await this.checkStockLevelsAndNotify(product.id, dto.companyId, dto.userId);
 
     return { message: 'Salida exitosa (FIFO)', movements };
   }
 
-  // --- Reporte: Listar Productos (ESTA ERA LA QUE FALTABA) ---
+  // --- Reporte: Listar Productos ---
   async findAllProducts(companyId: string) {
     return await this.prisma.product.findMany({
       where: { companyId },
@@ -137,5 +150,187 @@ export class InventoryService {
         }
       }
     });
+  }
+
+  // Helper para escapar valores CSV
+  private escapeCsvValue(value: any): string {
+    if (value === null || value === undefined) {
+      return '';
+    }
+    let stringValue = String(value);
+    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n')) {
+      return `"${stringValue.replace(/"/g, '""')}"`;
+    }
+    return stringValue;
+  }
+
+  // --- Exportar Inventario a CSV ---
+  async exportInventoryToCsv(companyId: string): Promise<string> {
+    const products = await this.findAllProducts(companyId);
+
+    const headers = [
+      'product_id',
+      'product_sku',
+      'product_description',
+      'batch_id',
+      'batch_code',
+      'batch_quantity',
+      'batch_unitPrice',
+      'batch_totalPrice',
+      'batch_location',
+      'batch_entryDate',
+      'batch_expiryDate',
+      'company_id',
+    ];
+
+    const csvRows: string[] = [];
+    csvRows.push(headers.map(this.escapeCsvValue).join(',')); // Añadir cabecera
+
+    products.forEach(product => {
+      if (product.batches && product.batches.length > 0) {
+        product.batches.forEach(batch => {
+          const row = [
+            product.id,
+            product.skuCode,
+            product.description,
+            batch.id,
+            batch.batchCode,
+            batch.quantity,
+            batch.unitPrice,
+            new Prisma.Decimal(Number(batch.quantity) * Number(batch.unitPrice)), // Calculate total price using Prisma.Decimal
+            batch.location,
+            batch.entryDate ? batch.entryDate.toISOString() : '', // Format date
+            batch.expiryDate ? batch.expiryDate.toISOString() : '', // Format date
+            product.companyId,
+          ];
+          csvRows.push(row.map(this.escapeCsvValue).join(','));
+        });
+      } else {
+        // Handle products without batches (e.g., if quantity is 0 or no batches yet)
+        const row = [
+          product.id,
+          product.skuCode,
+          product.description,
+          '', // batch_id
+          '', // batch_code
+          0,  // batch_quantity
+          0,  // batch_unitPrice
+          0,  // batch_totalPrice
+          '', // batch_location
+          '', // batch_entryDate
+          '', // batch_expiryDate
+          product.companyId,
+        ];
+        csvRows.push(row.map(this.escapeCsvValue).join(','));
+      }
+    });
+
+    return csvRows.join('\n');
+  }
+
+  private async checkStockLevelsAndNotify(productId: string, companyId: string, currentUserId: string) {
+    // Ensure product is fetched with minStockLevel and maxStockLevel
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      include: { batches: true },
+    });
+
+    if (!product) return;
+
+    // Use Number() to convert Decimal to number for arithmetic comparison
+    const totalStock = product.batches.reduce(
+      (sum, batch) => sum + Number(batch.quantity),
+      0,
+    );
+
+    // Check for minimum stock breach
+    if (product.minStockLevel > 0 && totalStock < product.minStockLevel) {
+      await this.notificationService.createNotification({
+        companyId,
+        userId: currentUserId,
+        type: 'STOCK_ALERT_MIN',
+        message: `Alerta: Stock de '${product.description}' (${product.skuCode}) ha caído por debajo del mínimo (${totalStock} / ${product.minStockLevel}).`,
+        relatedId: productId,
+      });
+    }
+
+    // Check for maximum stock breach
+    if (product.maxStockLevel !== null && totalStock > product.maxStockLevel) { // Check for null before comparison
+      await this.notificationService.createNotification({
+        companyId,
+        userId: currentUserId,
+        type: 'STOCK_ALERT_MAX',
+        message: `Alerta: Stock de '${product.description}' (${product.skuCode}) ha superado el máximo (${totalStock} / ${product.maxStockLevel}).`,
+        relatedId: productId,
+      });
+    }
+  }
+
+  // --- Reporte: Historial de Movimientos ---
+  async getMovementHistory(companyId: string, productId?: string, batchId?: string) {
+    const whereClause: Prisma.MovementWhereInput = { companyId };
+
+    if (productId) {
+      whereClause.productId = productId;
+    }
+    if (batchId) {
+      whereClause.batchId = batchId;
+    }
+
+    return await this.prisma.movement.findMany({
+      where: whereClause,
+      include: {
+        product: true,
+        batch: true,
+        user: true, // Include user who performed the movement
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  // --- Reporte: Valoración de Inventario ---
+  async getInventoryValuation(companyId: string, productId?: string, location?: string) {
+    const productWhereClause: Prisma.ProductWhereInput = { companyId };
+    if (productId) {
+      productWhereClause.id = productId;
+    }
+
+    const products = await this.prisma.product.findMany({
+      where: productWhereClause,
+      include: {
+        batches: {
+          where: {
+            quantity: { gt: 0 },
+            ...(location && { location }), // Conditionally filter by location
+          },
+        },
+      },
+    });
+
+    const valuationReport = products.map((product) => {
+      let totalQuantity = new Prisma.Decimal(0);
+      let totalValue = new Prisma.Decimal(0);
+
+      product.batches.forEach((batch) => {
+        totalQuantity = totalQuantity.plus(batch.quantity);
+        // Improve: Calculate value based on CURRENT quantity * unitPrice
+        const batchValue = batch.quantity.times(batch.unitPrice);
+        totalValue = totalValue.plus(batchValue);
+      });
+
+      return {
+        productId: product.id,
+        skuCode: product.skuCode,
+        description: product.description,
+        minStockLevel: product.minStockLevel,
+        maxStockLevel: product.maxStockLevel,
+        totalQuantity: totalQuantity.toNumber(),
+        totalValue: totalValue.toNumber(),
+      };
+    });
+
+    return valuationReport;
   }
 }

@@ -20,6 +20,7 @@ model Company {
   movements        Movement[]
   businessPartners BusinessPartner[]
   orders           Order[]
+  notifications    Notification[]    // Added inverse relation
   createdAt        DateTime          @default(now())
 }
 
@@ -31,7 +32,9 @@ model User {
   company   Company    @relation(fields: [companyId], references: [id])
   movements Movement[]
   orders    Order[]
+  notifications Notification[]    // Added inverse relation
 }
+
 
 enum Role {
   ADMIN_EMPRESA
@@ -109,14 +112,16 @@ enum OrderStatus {
 // --- INVENTARIO ---
 
 model Product {
-  id          String      @id @default(uuid())
-  skuCode     String
-  description String
-  companyId   String
-  company     Company     @relation(fields: [companyId], references: [id])
-  batches     Batch[]
+  id            String      @id @default(uuid())
+  skuCode       String
+  description   String
+  minStockLevel Int         @default(0)
+  maxStockLevel Int?
+  companyId     String
+  company       Company     @relation(fields: [companyId], references: [id])
+  batches       Batch[]
   movements   Movement[]
-  orderItems  OrderItem[]
+  orderItems    OrderItem[]
 
   @@unique([companyId, skuCode])
 }
@@ -166,4 +171,19 @@ enum MovementType {
   INGRESO
   SALIDA
   AJUSTE
+}
+
+// --- NOTIFICACIONES ---
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  type        String   // e.g., 'stock_alert', 'order_status_change', 'system_message'
+  message     String
+  isRead      Boolean  @default(false)
+  relatedId   String?  // Optional: ID of the related entity (e.g., product, order)
+  createdAt   DateTime @default(now())
 }

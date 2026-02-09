@@ -15,6 +15,8 @@ export interface Product {
   id: string;
   skuCode: string;
   description: string;
+  minStockLevel: number;
+  maxStockLevel?: number;
   batches: Batch[];
 }
 
@@ -36,6 +38,16 @@ export const InventoryService = {
     
     // Llamamos al endpoint "inteligente" que aplica FIFO
     const response = await api.post('/inventory/exit', payload);
+    return response.data;
+  },
+
+  getInventoryValuation: async (companyId: string) => {
+    const response = await api.get(`/inventory/valuation-report?companyId=${companyId}`);
+    return response.data;
+  },
+
+  getMovementHistory: async (companyId: string) => {
+    const response = await api.get(`/inventory/movements?companyId=${companyId}`);
     return response.data;
   }
 };
