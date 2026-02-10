@@ -22,6 +22,7 @@ export interface Product {
 
 export const InventoryService = {
   // Función para traer todo el inventario de la empresa
+  
   getAll: async (): Promise<Product[]> => {
     const response = await api.get(`/inventory?companyId=${COMPANY_ID}`);
     return response.data;
@@ -48,6 +49,23 @@ export const InventoryService = {
 
   getMovementHistory: async (companyId: string) => {
     const response = await api.get(`/inventory/movements?companyId=${companyId}`);
+    return response.data;
+  },
+
+  createProduct: async (product: any) => {
+    const response = await api.post('/inventory/product', { ...product, companyId: COMPANY_ID });
+    return response.data;
+  },
+
+  updateProduct: async (id: string, product: any) => {
+    const response = await api.patch(`/inventory/product/${id}`, product);
+    return response.data;
+  },
+
+  importCsv: async (formData: FormData) => {
+    const response = await api.post('/inventory/import-csv', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
   }
 };

@@ -1,10 +1,21 @@
-import { Controller, Get, Post, Body, Query, Res, Header } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, Res, Header, BadRequestException, UseGuards } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { RegisterEntryDto } from './dto/register-entry.dto';
 import { CreateExitDto } from './dto/create-exit.dto';
 import type { Response } from 'express'; // Changed to import type
+import { UseInterceptors, UploadedFile, Param, Patch } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+
+import { Roles } from '../auth/roles.decorator';
+import { RolesGuard } from '../auth/roles.guard';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('inventory')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
@@ -22,6 +33,7 @@ export class InventoryController {
 
   // --- Reporte: Listar Inventario ---
   @Get()
+  @Roles('ADMIN_EMPRESA', 'JEFE_ALMACEN', 'OPERADOR', 'AUDITOR')
   findAll(@Query('companyId') companyId: string) {
     return this.inventoryService.findAllProducts(companyId);
   }
@@ -53,5 +65,32 @@ export class InventoryController {
     @Query('location') location?: string,
   ) {
     return this.inventoryService.getInventoryValuation(companyId, productId, location);
+  }
+
+  @Post('product')
+  @Roles('ADMIN_EMPRESA', 'JEFE_ALMACEN')
+  createProduct(@Body() dto: CreateProductDto) {
+    return this.inventoryService.createProduct(dto);
+  }
+
+  @Patch('product/:id')
+  @Roles('ADMIN_EMPRESA', 'JEFE_ALMACEN')
+  updateProduct(@Param('id') id: string, @Body() dto: UpdateProductDto) {
+    return this.inventoryService.updateProduct(id, dto);
+  }
+
+  @Post('import-csv')
+  @UseInterceptors(FileInterceptor('file', {
+    storage: diskStorage({
+      destination: './uploads',
+      filename: (req, file, cb) => {
+        const randomName = Array(32).fill(null).map(() => (Math.round(Math.random() * 16)).toString(16)).join('');
+        cb(null, `${randomName}${extname(file.originalname)}`);
+      }
+    })
+  }))
+  async importCsv(@UploadedFile() file: Express.Multer.File, @Body('companyId') companyId: string) {
+    if (!file) throw new BadRequestException('Archivo no encontrado');
+    return this.inventoryService.importProductsFromCsv(file.path, companyId);
   }
 }

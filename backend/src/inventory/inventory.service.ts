@@ -4,6 +4,11 @@ import { RegisterEntryDto } from './dto/register-entry.dto';
 import { CreateExitDto } from './dto/create-exit.dto';
 import { NotificationService } from '../notification/notification.service'; // Import NotificationService
 import { Prisma } from '@prisma/client'; // Import Prisma for Decimal type
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import * as fs from 'fs';
+import csv from 'csv-parser';
+
 
 @Injectable()
 export class InventoryService {
@@ -332,5 +337,76 @@ export class InventoryService {
     });
 
     return valuationReport;
+  
+  }
+
+  // ---Crear Producto Individual ---
+  async createProduct(dto: CreateProductDto) {
+    // Validar si ya existe el SKU
+    const existing = await this.prisma.product.findUnique({
+      where: { companyId_skuCode: { companyId: dto.companyId, skuCode: dto.skuCode } }
+    });
+    if (existing) throw new BadRequestException('El código SKU ya existe en esta empresa');
+
+    return this.prisma.product.create({
+      data: {
+        companyId: dto.companyId,
+        skuCode: dto.skuCode,
+        description: dto.description,
+        minStockLevel: dto.minStockLevel || 0,
+        maxStockLevel: dto.maxStockLevel || null,
+      }
+    });
+  }
+
+  // --- Actualizar Producto ---
+  async updateProduct(id: string, dto: UpdateProductDto) {
+    return this.prisma.product.update({
+      where: { id },
+      data: {
+        description: dto.description,
+        minStockLevel: dto.minStockLevel,
+        maxStockLevel: dto.maxStockLevel,
+      }
+    });
+  }
+
+  // --- Importación Masiva (CSV) ---
+  async importProductsFromCsv(filePath: string, companyId: string) {
+    const results: any[] = [];
+    return new Promise((resolve, reject) => {
+      fs.createReadStream(filePath)
+        .pipe(csv())
+        .on('data', (data) => results.push(data))
+        .on('end', async () => {
+          let count = 0;
+          let errors = 0;
+          for (const row of results) {
+            try {
+              if (!row.sku || !row.description) continue;
+              await this.prisma.product.upsert({
+                where: { companyId_skuCode: { companyId, skuCode: row.sku } },
+                update: {
+                  description: row.description,
+                  minStockLevel: row.min ? parseInt(row.min) : 5,
+                  maxStockLevel: row.max ? parseInt(row.max) : 100,
+                },
+                create: {
+                  companyId,
+                  skuCode: row.sku,
+                  description: row.description,
+                  minStockLevel: row.min ? parseInt(row.min) : 5,
+                  maxStockLevel: row.max ? parseInt(row.max) : 100,
+                }
+              });
+              count++;
+            } catch (e) { errors++; }
+          }
+          fs.unlinkSync(filePath); // Limpiar archivo
+          resolve({ imported: count, errors });
+        })
+        .on('error', (err) => reject(err));
+    });
   }
 }
+
