@@ -4,25 +4,29 @@ import { useEffect, useState } from 'react';
 import { InventoryService, Product } from '@/services/inventory.service';
 import { ShoppingCart, ArrowRight, CheckCircle, Package, AlertTriangle } from 'lucide-react';
 
+import { useAuth } from '@/providers/AuthContext';
+
 export default function SalesPage() {
+  const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Formulario
   const [selectedSku, setSelectedSku] = useState('');
   const [quantity, setQuantity] = useState(1);
-  
+
   // Resultado de la venta (Ticket)
   const [saleResult, setSaleResult] = useState<any>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    loadProducts();
-  }, []);
+    if (user?.companyId) loadProducts();
+  }, [user]);
 
   const loadProducts = async () => {
+    if (!user?.companyId) return;
     try {
-      const data = await InventoryService.getAll();
+      const data = await InventoryService.getAll(user.companyId);
       setProducts(data);
       if (data.length > 0) setSelectedSku(data[0].skuCode);
     } catch (error) {
@@ -34,11 +38,12 @@ export default function SalesPage() {
 
   const handleSale = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user?.companyId || !user?.id) return;
     setError('');
     setSaleResult(null);
 
     try {
-      const result = await InventoryService.registerExit(selectedSku, quantity);
+      const result = await InventoryService.registerExit(user.companyId, selectedSku, quantity, user.id);
       setSaleResult(result); // Guardamos el "Ticket" que devuelve el backend
       loadProducts(); // Recargamos para actualizar el stock disponible en el selector
     } catch (err: any) {
@@ -56,15 +61,15 @@ export default function SalesPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
+
         {/* Columna Izquierda: Formulario */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
           <h2 className="text-xl font-bold text-gray-800 mb-4">Registrar Salida</h2>
-          
+
           <form onSubmit={handleSale} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Producto</label>
-              <select 
+              <select
                 className="w-full p-3 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none"
                 value={selectedSku}
                 onChange={(e) => setSelectedSku(e.target.value)}
@@ -82,8 +87,8 @@ export default function SalesPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Cantidad a Retirar</label>
-              <input 
-                type="number" 
+              <input
+                type="number"
                 min="1"
                 className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                 value={quantity}
@@ -97,7 +102,7 @@ export default function SalesPage() {
               </div>
             )}
 
-            <button 
+            <button
               type="submit"
               className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-lg transition-all flex justify-center items-center gap-2"
             >
@@ -114,7 +119,7 @@ export default function SalesPage() {
                 <CheckCircle className="w-8 h-8" />
                 <h3 className="text-xl font-bold">¡Salida Exitosa!</h3>
               </div>
-              
+
               <div className="bg-gray-50 p-4 rounded-lg mb-4">
                 <p className="text-sm text-gray-500">Resumen de operación:</p>
                 <p className="font-mono text-lg font-bold text-gray-900">

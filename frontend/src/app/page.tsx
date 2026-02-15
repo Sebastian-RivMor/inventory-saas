@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { InventoryService } from '@/services/inventory.service';
 import { DollarSign, Package, AlertTriangle, TrendingUp, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { COMPANY_ID } from '@/lib/constants';
-import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend 
+import { useAuth } from '@/providers/AuthContext';
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 export default function Dashboard() {
+  const { user } = useAuth();
   const [metrics, setMetrics] = useState({
     totalValue: 0,
     totalProducts: 0,
@@ -17,32 +19,32 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    if (user?.companyId) loadDashboardData();
+  }, [user]);
 
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      
+
       // 1. Cargar Productos y Movimientos en paralelo
       const [products, movements] = await Promise.all([
-        InventoryService.getAll(),
-        InventoryService.getMovementHistory(COMPANY_ID)
+        InventoryService.getAll(user.companyId),
+        InventoryService.getMovementHistory(user.companyId)
       ]);
-      
+
       // --- CALCULO DE KPIs ---
       let calculatedValue = 0;
       let alerts = 0;
 
       // Validación de array por seguridad
       const safeProducts = Array.isArray(products) ? products : [];
-      
+
       safeProducts.forEach((product) => {
         // Valor total
         product.batches.forEach((batch) => {
           calculatedValue += Number(batch.quantity) * Number(batch.unitPrice);
         });
-        
+
         // Alertas de Stock
         const totalStock = product.batches.reduce((sum, b) => sum + Number(b.quantity), 0);
         if (product.minStockLevel > 0 && totalStock <= product.minStockLevel) {
@@ -77,7 +79,7 @@ export default function Dashboard() {
 
     return last7Days.map(dateStr => {
       const dayMoves = movements.filter((m: any) => m.createdAt.startsWith(dateStr));
-      
+
       return {
         name: new Date(dateStr).toLocaleDateString('es-ES', { weekday: 'short' }), // "lun", "mar"
         Entradas: dayMoves.filter((m: any) => m.type === 'INGRESO').reduce((acc: number, m: any) => acc + Number(m.quantity), 0),
@@ -85,10 +87,10 @@ export default function Dashboard() {
       };
     });
   };
-  
+
   return (
     <div className="p-4 md:p-8 space-y-8 min-h-screen">
-      
+
       {/* Encabezado */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Panel de Control</h1>
@@ -97,7 +99,7 @@ export default function Dashboard() {
 
       {/* --- TARJETAS DE KPI --- */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
+
         {/* Valorización */}
         <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center gap-4 transition-transform hover:scale-[1.02]">
           <div className="p-4 bg-green-100 dark:bg-green-900/30 rounded-xl">
@@ -155,7 +157,7 @@ export default function Dashboard() {
               <p className="text-sm text-gray-500">Entradas vs Salidas (Últimos 7 días)</p>
             </div>
           </div>
-          
+
           <div className="h-[300px] w-full">
             {loading ? (
               <div className="h-full flex items-center justify-center text-gray-400">Cargando gráfico...</div>
@@ -164,18 +166,18 @@ export default function Dashboard() {
                 <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorIn" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.1}/>
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.1} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="colorOut" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#EF4444" stopOpacity={0.1}/>
-                      <stop offset="95%" stopColor="#EF4444" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#EF4444" stopOpacity={0.1} />
+                      <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9CA3AF', fontSize: 12}} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fill: '#9CA3AF', fontSize: 12}} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9CA3AF', fontSize: 12 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9CA3AF', fontSize: 12 }} />
                   <CartesianGrid vertical={false} stroke="#E5E7EB" strokeDasharray="3 3" />
-                  <Tooltip 
+                  <Tooltip
                     contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                   />
                   <Legend iconType="circle" />
@@ -193,7 +195,7 @@ export default function Dashboard() {
           <div className="space-y-4">
             {chartData.slice(-3).reverse().map((day, idx) => (
               <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-700/50 rounded-lg">
-                <span className="font-medium text-gray-600 dark:text-gray-300 capitalize">{day.name === new Date().toLocaleDateString('es-ES', {weekday: 'short'}) ? 'Hoy' : day.name}</span>
+                <span className="font-medium text-gray-600 dark:text-gray-300 capitalize">{day.name === new Date().toLocaleDateString('es-ES', { weekday: 'short' }) ? 'Hoy' : day.name}</span>
                 <div className="flex gap-4">
                   <div className="flex items-center gap-1 text-green-600 dark:text-green-400 font-bold text-sm">
                     <ArrowDownRight className="w-4 h-4" /> {day.Entradas}

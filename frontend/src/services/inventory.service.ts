@@ -22,21 +22,21 @@ export interface Product {
 
 export const InventoryService = {
   // Función para traer todo el inventario de la empresa
-  
-  getAll: async (): Promise<Product[]> => {
-    const response = await api.get(`/inventory?companyId=${COMPANY_ID}`);
+
+  getAll: async (companyId: string): Promise<Product[]> => {
+    const response = await api.get(`/inventory?companyId=${companyId}`);
     return response.data;
   },
 
-  registerExit: async (skuCode: string, quantity: number) => {
+  registerExit: async (companyId: string, skuCode: string, quantity: number, userId: string) => {
     const payload = {
-      companyId: COMPANY_ID,
-      userId: USER_ID,
+      companyId: companyId,
+      userId: userId,
       skuCode: skuCode,
       quantity: Number(quantity),
       client: "Cliente Mostrador" // Podríamos hacerlo dinámico después
     };
-    
+
     // Llamamos al endpoint "inteligente" que aplica FIFO
     const response = await api.post('/inventory/exit', payload);
     return response.data;
@@ -52,8 +52,8 @@ export const InventoryService = {
     return response.data;
   },
 
-  createProduct: async (product: any) => {
-    const response = await api.post('/inventory/product', { ...product, companyId: COMPANY_ID });
+  createProduct: async (companyId: string, product: any) => {
+    const response = await api.post('/inventory/product', { ...product, companyId });
     return response.data;
   },
 
@@ -62,7 +62,8 @@ export const InventoryService = {
     return response.data;
   },
 
-  importCsv: async (formData: FormData) => {
+  importCsv: async (companyId: string, formData: FormData) => {
+    formData.append('companyId', companyId);
     const response = await api.post('/inventory/import-csv', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });

@@ -54,20 +54,20 @@ function ProductModal({ isOpen, onClose, onSubmit, initialData }: any) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">SKU</label>
-            <input required disabled={!!initialData} type="text" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white disabled:opacity-50" value={formData.skuCode} onChange={(e) => setFormData({...formData, skuCode: e.target.value})} />
+            <input required disabled={!!initialData} type="text" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white disabled:opacity-50" value={formData.skuCode} onChange={(e) => setFormData({ ...formData, skuCode: e.target.value })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Descripción</label>
-            <input required type="text" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} />
+            <input required type="text" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mínimo</label>
-              <input type="number" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.minStockLevel} onChange={(e) => setFormData({...formData, minStockLevel: Number(e.target.value)})} />
+              <input type="number" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.minStockLevel} onChange={(e) => setFormData({ ...formData, minStockLevel: Number(e.target.value) })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Máximo</label>
-              <input type="number" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.maxStockLevel} onChange={(e) => setFormData({...formData, maxStockLevel: Number(e.target.value)})} />
+              <input type="number" className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white" value={formData.maxStockLevel} onChange={(e) => setFormData({ ...formData, maxStockLevel: Number(e.target.value) })} />
             </div>
           </div>
           <div className="pt-4 flex gap-3">
@@ -88,10 +88,10 @@ export default function InventoryPage() {
 
   // Variable de ayuda para verificar permisos de edición (Admin o Jefe)
   const canEdit = user?.role === 'ADMIN_EMPRESA' || user?.role === 'JEFE_ALMACEN';
-  
+
   // --- ESTADOS DE FILTROS ---
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); 
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [locationFilter, setLocationFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -105,16 +105,17 @@ export default function InventoryPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Carga Inicial
-  useEffect(() => { 
-    loadInventory();
+  useEffect(() => {
+    if (user) loadInventory();
     const storedViews = localStorage.getItem('inventory_views');
     if (storedViews) setSavedViews(JSON.parse(storedViews));
-  }, []);
+  }, [user]);
 
   const loadInventory = async () => {
+    if (!user?.companyId) return; // Wait for user data
     setLoading(true);
     try {
-      const data = await InventoryService.getAll();
+      const data = await InventoryService.getAll(user.companyId);
       setProducts(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Error cargando inventario:", error);
@@ -143,21 +144,22 @@ export default function InventoryPage() {
   const handleCreateClick = () => { setEditingProduct(null); setIsModalOpen(true); };
   const handleEditClick = (product: Product) => { setEditingProduct(product); setIsModalOpen(true); };
   const handleModalSubmit = async (formData: any) => {
+    if (!user?.companyId) return;
     try {
       if (editingProduct) await InventoryService.updateProduct(editingProduct.id, formData);
-      else await InventoryService.createProduct(formData);
+      else await InventoryService.createProduct(user.companyId, formData);
       setIsModalOpen(false); loadInventory();
     } catch (e) { alert("Error al guardar"); }
   };
   const handleImportClick = () => fileInputRef.current?.click();
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !user?.companyId) return;
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('companyId', COMPANY_ID);
-    try { setLoading(true); await InventoryService.importCsv(formData); loadInventory(); }
-    catch (e) { alert("Error importando"); } finally { setLoading(false); if(fileInputRef.current) fileInputRef.current.value=''; }
+    // companyId appended in service
+    try { setLoading(true); await InventoryService.importCsv(user.companyId, formData); loadInventory(); }
+    catch (e) { alert("Error importando"); } finally { setLoading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
   };
   const getBatchStatus = (batch: Batch) => {
     if (Number(batch.quantity) === 0) return { label: 'Agotado', color: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300' };
@@ -176,7 +178,7 @@ export default function InventoryPage() {
             {currentViewName ? <span className="text-blue-600 font-semibold">Vista: {currentViewName}</span> : 'Gestión de Catálogo y Stocks'}
           </p>
         </div>
-        
+
         <div className="flex flex-wrap gap-2 w-full xl:w-auto">
           <button onClick={() => setShowFilters(!showFilters)} className={`flex items-center gap-2 px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${showFilters ? 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300' : 'bg-white dark:bg-slate-800 dark:text-gray-300'}`}>
             <Filter className="w-4 h-4" /> Filtros
@@ -185,7 +187,7 @@ export default function InventoryPage() {
           <button onClick={loadInventory} className="p-2 border rounded-lg bg-white dark:bg-slate-800 hover:bg-gray-50">
             <RefreshCw className="w-5 h-5 text-gray-600" />
           </button>
-          
+
           {/* 3. BOTONES CONDICIONALES: Solo visibles para Admin y Jefe */}
           {canEdit && (
             <>
@@ -241,12 +243,11 @@ export default function InventoryPage() {
           filteredProducts.map((product) => {
             const totalStock = product.batches.reduce((sum, b) => sum + Number(b.quantity), 0);
             const status = getProductStatus(product, totalStock);
-            
+
             return (
-              <div key={product.id} className={`bg-white dark:bg-slate-800 rounded-xl shadow-sm border overflow-hidden transition-all ${
-                status === 'CRITICAL' ? 'border-l-4 border-l-red-500' : 
+              <div key={product.id} className={`bg-white dark:bg-slate-800 rounded-xl shadow-sm border overflow-hidden transition-all ${status === 'CRITICAL' ? 'border-l-4 border-l-red-500' :
                 status === 'OVERSTOCK' ? 'border-l-4 border-l-yellow-400' : 'border-gray-100 dark:border-slate-700'
-              }`}>
+                }`}>
                 <div className="px-4 py-4 md:px-6 flex justify-between items-center gap-4">
                   <div className="flex items-center gap-4">
                     <div className={`p-3 rounded-lg ${status === 'CRITICAL' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}`}>
@@ -257,13 +258,13 @@ export default function InventoryPage() {
                       <p className="text-xs text-gray-500 font-mono">{product.skuCode}</p>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center gap-6">
                     <div className="text-left md:text-right">
                       <p className="text-xs text-gray-400 uppercase font-bold">Total</p>
                       <p className={`text-xl font-bold ${status === 'CRITICAL' ? 'text-red-600' : ''}`}>{totalStock}</p>
                     </div>
-                    
+
                     {/* 4. BOTÓN EDITAR CONDICIONAL: Solo para Admin y Jefe */}
                     {canEdit && (
                       <button onClick={() => handleEditClick(product)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-full transition-all">

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { InventoryService } from '@/services/inventory.service';
-import { Clock, Package, User, Truck, MapPin, Search as SearchIcon, XCircle } from 'lucide-react'; // Renamed Search to SearchIcon
-import { COMPANY_ID } from '@/lib/constants';
+import { Clock, Package, User, Truck, MapPin, Search as SearchIcon, XCircle } from 'lucide-react';
+import { useAuth } from '@/providers/AuthContext';
 
 // Define interfaces for the Movement data, matching the backend's include structure
 interface Product {
@@ -32,23 +32,27 @@ interface Movement {
   user: User; // User who performed the movement
   client?: string; // For SALIDA movements
   orderId?: string; // For INGRESO movements
+  unitPrice?: number;
+  totalPrice?: number;
 }
 
 export default function MovementsPage() {
+  const { user } = useAuth();
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState(''); // Added searchTerm state
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    fetchMovements();
-  }, []);
+    if (user?.companyId) fetchMovements();
+  }, [user]);
 
   const fetchMovements = async () => {
+    if (!user?.companyId) return;
     setLoading(true);
     setError(null);
     try {
-      const fetchedMovements = await InventoryService.getMovementHistory(COMPANY_ID);
+      const fetchedMovements = await InventoryService.getMovementHistory(user.companyId);
       setMovements(fetchedMovements);
     } catch (err) {
       console.error("Error fetching movements:", err);
@@ -93,9 +97,9 @@ export default function MovementsPage() {
       {/* Buscador */}
       <div className="relative mb-6">
         <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
-        <input 
-          type="text" 
-          placeholder="Buscar por Producto, SKU o Lote..." 
+        <input
+          type="text"
+          placeholder="Buscar por Producto, SKU o Lote..."
           className="w-full pl-10 pr-4 py-3 rounded-xl border bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -125,6 +129,8 @@ export default function MovementsPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Producto</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Lote</th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Cantidad</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">P. Unit.</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Realizado por</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Ref. Adicional</th>
               </tr>
@@ -154,6 +160,12 @@ export default function MovementsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-gray-100">
                     {movement.quantity}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-600 dark:text-gray-300">
+                    {movement.unitPrice ? `$${Number(movement.unitPrice).toFixed(2)}` : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-gray-900 dark:text-gray-100">
+                    {movement.totalPrice ? `$${Number(movement.totalPrice).toFixed(2)}` : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                     <div className="flex items-center gap-2">

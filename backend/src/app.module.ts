@@ -1,5 +1,6 @@
+
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config'; // <--- 1. Importar esto
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma.service';
@@ -10,16 +11,21 @@ import { NotificationModule } from './notification/notification.module';
 import { SearchModule } from './search/search.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { CompanyModule } from './company/company.module';
 
 @Module({
   imports: [
-    // 2. Agregar esta línea al inicio de imports. 
-    // isGlobal: true hace que el .env esté disponible en toda la app.
-    ConfigModule.forRoot({ isGlobal: true }), 
-    
-    InventoryModule, BusinessPartnerModule, OrderModule, NotificationModule,SearchModule, AuthModule, UsersModule
+    ConfigModule.forRoot({ isGlobal: true }),
+    InventoryModule,
+    BusinessPartnerModule,
+    OrderModule,
+    NotificationModule,
+    SearchModule,
+    AuthModule,
+    UsersModule,
+    CompanyModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],
 })
-export class AppModule {}
+export class AppModule { }
