@@ -178,6 +178,7 @@ model Movement {
   businessPartner   BusinessPartner? @relation(fields: [businessPartnerId], references: [id])
   
   client            String?
+  clientTaxId       String?
 
   createdAt         DateTime         @default(now())
 }

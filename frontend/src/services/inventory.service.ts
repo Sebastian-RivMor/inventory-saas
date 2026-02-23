@@ -5,10 +5,11 @@ import { COMPANY_ID, USER_ID } from '../lib/constants';
 export interface Batch {
   id: string;
   batchCode: string;
-  quantity: number; // Prisma devuelve Decimal como string a veces, pero lo trataremos como number
+  quantity: number;
   unitPrice: number;
   expiryDate?: string;
   location?: string;
+  movements?: { quantity: number | string }[]; // Para calcular salidas
 }
 
 export interface Product {
@@ -18,6 +19,7 @@ export interface Product {
   minStockLevel: number;
   maxStockLevel?: number;
   batches: Batch[];
+  movements?: { quantity: number | string }[]; // Para calcular salidas totales
 }
 
 export const InventoryService = {
@@ -28,13 +30,14 @@ export const InventoryService = {
     return response.data;
   },
 
-  registerExit: async (companyId: string, skuCode: string, quantity: number, userId: string) => {
+  registerExit: async (companyId: string, skuCode: string, quantity: number, userId: string, clientData?: { name?: string, taxId?: string }) => {
     const payload = {
       companyId: companyId,
       userId: userId,
       skuCode: skuCode,
       quantity: Number(quantity),
-      client: "Cliente Mostrador" // Podríamos hacerlo dinámico después
+      client: clientData?.name || "Cliente Mostrador",
+      clientTaxId: clientData?.taxId
     };
 
     // Llamamos al endpoint "inteligente" que aplica FIFO
@@ -59,6 +62,11 @@ export const InventoryService = {
 
   updateProduct: async (id: string, product: any) => {
     const response = await api.patch(`/inventory/product/${id}`, product);
+    return response.data;
+  },
+
+  updateBatchLocation: async (batchId: string, location: string) => {
+    const response = await api.patch(`/inventory/batch/${batchId}/location`, { location });
     return response.data;
   },
 

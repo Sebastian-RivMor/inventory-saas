@@ -17,4 +17,8 @@ export class CreateExitDto {
   @IsString()
   @IsOptional()
   client?: string; // ¿A quién se lo vendemos?
+
+  @IsString()
+  @IsOptional()
+  clientTaxId?: string; // DNI o RUC del cliente
 }

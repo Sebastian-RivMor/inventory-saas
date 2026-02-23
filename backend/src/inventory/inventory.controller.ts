@@ -17,7 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 @Controller('inventory')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class InventoryController {
-  constructor(private readonly inventoryService: InventoryService) {}
+  constructor(private readonly inventoryService: InventoryService) { }
 
   // --- MIGO: Entrada de Mercancía (Nivel SAP) ---
   @Post('entry')
@@ -92,5 +92,11 @@ export class InventoryController {
   async importCsv(@UploadedFile() file: Express.Multer.File, @Body('companyId') companyId: string) {
     if (!file) throw new BadRequestException('Archivo no encontrado');
     return this.inventoryService.importProductsFromCsv(file.path, companyId);
+  }
+
+  @Patch('batch/:id/location')
+  @Roles('ADMIN_EMPRESA', 'JEFE_ALMACEN', 'OPERADOR')
+  updateBatchLocation(@Param('id') id: string, @Body('location') location: string) {
+    return this.inventoryService.updateBatchLocation(id, location);
   }
 }

@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma.service';
 
 @Injectable()
 export class OrderService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createOrderDto: CreateOrderDto) {
     const { items, ...orderData } = createOrderDto;
@@ -25,6 +25,7 @@ export class OrderService {
         companyId: orderData.companyId,
         userId: orderData.userId,
         businessPartnerId: orderData.businessPartnerId,
+        expectedDate: (orderData.expectedDate && orderData.expectedDate.trim() !== "") ? new Date(orderData.expectedDate) : null,
         // Aquí insertamos la lista de productos
         items: {
           create: items.map(item => ({
@@ -46,7 +47,7 @@ export class OrderService {
       orderBy: { date: 'desc' }
     });
   }
-  
+
   findOne(id: number) { return `This action returns a #${id} order`; }
   update(id: number, updateDto: any) { return `This action updates a #${id} order`; }
   remove(id: number) { return `This action removes a #${id} order`; }

@@ -55,8 +55,8 @@ function AppContent({ children }: { children: React.ReactNode }) {
       <GlobalSearch />
       {/* El Sidebar solo se renderiza si hay un usuario autenticado */}
       {user && <Sidebar />}
-      
-      <main className={`flex-1 transition-all duration-300 ${user ? 'ml-0 md:ml-64' : 'ml-0'}`}>
+
+      <main className={`flex-1 min-w-0 overflow-x-hidden transition-all duration-300 ${user ? 'ml-0 md:ml-64' : 'ml-0'}`}>
         {children}
       </main>
     </div>

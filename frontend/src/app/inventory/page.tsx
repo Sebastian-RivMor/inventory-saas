@@ -260,8 +260,15 @@ export default function InventoryPage() {
                   </div>
 
                   <div className="flex items-center gap-6">
+                    <div className="text-left md:text-right px-4 border-r border-gray-100 dark:border-slate-700">
+                      <p className="text-xs text-orange-500 uppercase font-bold">Salidas</p>
+                      <p className="text-lg font-bold text-orange-600">
+                        {product.movements?.reduce((sum, m) => sum + Number(m.quantity), 0) || 0}
+                      </p>
+                    </div>
+
                     <div className="text-left md:text-right">
-                      <p className="text-xs text-gray-400 uppercase font-bold">Total</p>
+                      <p className="text-xs text-gray-400 uppercase font-bold">Stock Actual</p>
                       <p className={`text-xl font-bold ${status === 'CRITICAL' ? 'text-red-600' : ''}`}>{totalStock}</p>
                     </div>
 
@@ -282,19 +289,22 @@ export default function InventoryPage() {
                         <tr>
                           <th className="px-6 py-2 font-medium">Lote</th>
                           <th className="px-6 py-2 font-medium">Ubicación</th>
-                          <th className="px-6 py-2 text-right">Cantidad</th>
+                          <th className="px-6 py-2 text-right">Cant. Actual</th>
+                          <th className="px-6 py-2 text-right">Salidas</th>
                           <th className="px-6 py-2 text-center">Estado</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-50 dark:divide-slate-700">
                         {product.batches.map((batch) => {
                           const bStatus = getBatchStatus(batch);
+                          const batchExits = batch.movements?.reduce((sum, m) => sum + Number(m.quantity), 0) || 0;
                           const isHighlighted = locationFilter && batch.location?.toLowerCase().includes(locationFilter.toLowerCase());
                           return (
                             <tr key={batch.id} className={`${isHighlighted ? 'bg-yellow-50 dark:bg-yellow-900/20' : 'hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}>
                               <td className="px-6 py-2 font-mono">{batch.batchCode}</td>
                               <td className="px-6 py-2">{batch.location || 'N/A'}</td>
                               <td className="px-6 py-2 text-right font-bold">{Number(batch.quantity)}</td>
+                              <td className="px-6 py-2 text-right text-orange-600 font-medium">-{batchExits}</td>
                               <td className="px-6 py-2 text-center">
                                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${bStatus.color}`}>{bStatus.label}</span>
                               </td>

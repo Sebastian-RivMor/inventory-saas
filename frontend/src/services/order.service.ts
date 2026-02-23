@@ -63,8 +63,7 @@ export const OrderService = {
       quantity: Number(qty),
       location,
       orderId,
-      expiryDate: expiry,
-      unitPrice: 0 // El precio ya está en la orden, aquí registramos el movimiento físico
+      expiryDate: expiry
     };
 
     const response = await api.post('/inventory/entry', payload);

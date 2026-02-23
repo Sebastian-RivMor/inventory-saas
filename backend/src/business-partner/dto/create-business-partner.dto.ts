@@ -29,4 +29,8 @@ export class CreateBusinessPartnerDto {
   @IsString()
   @IsOptional()
   address?: string; // Dirección Fiscal
+
+  @IsString()
+  @IsOptional()
+  phone?: string;
 }

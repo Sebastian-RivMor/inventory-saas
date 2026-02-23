@@ -31,6 +31,7 @@ export class InventoryService {
     if (!product) throw new BadRequestException('Producto no encontrado');
 
     // 2. Validación de Orden de Compra (Si viene en el DTO)
+    let orderPrice: number | null = null;
     if (dto.orderId) {
       const order = await this.prisma.order.findUnique({
         where: { id: dto.orderId },
@@ -42,11 +43,14 @@ export class InventoryService {
 
       const itemInOrder = order.items.find(item => item.productId === dto.productId);
       if (!itemInOrder) throw new BadRequestException('Este producto no pertenece a la Orden indicada');
+      orderPrice = Number(itemInOrder.price);
     }
 
     // 3. Crear el Lote (Batch)
     const batchCode = `LOTE-${Date.now()}`;
-    const unitPrice = dto.unitPrice ? new Prisma.Decimal(dto.unitPrice) : new Prisma.Decimal(0);
+    // Si el unitPrice del DTO es 0 o null, y tenemos un precio de la orden, usamos el de la orden
+    const finalUnitPrice = (dto.unitPrice && dto.unitPrice > 0) ? dto.unitPrice : (orderPrice || 0);
+    const unitPrice = new Prisma.Decimal(finalUnitPrice);
     const totalPrice = unitPrice.times(dto.quantity);
 
     const newBatch = await this.prisma.batch.create({
@@ -178,6 +182,7 @@ export class InventoryService {
           companyId: dto.companyId,
           userId: dto.userId,
           client: dto.client || 'Venta Mostrador',
+          clientTaxId: dto.clientTaxId,
           unitPrice: exitUnitPrice,
           totalPrice: exitUnitPrice.times(takeQty)
         }
@@ -204,7 +209,16 @@ export class InventoryService {
       where: { companyId },
       include: {
         batches: {
-          where: { quantity: { gt: 0 } } // Solo lotes con stock > 0
+          include: {
+            movements: {
+              where: { type: 'SALIDA' },
+              select: { quantity: true }
+            }
+          }
+        },
+        movements: {
+          where: { type: 'SALIDA' },
+          select: { quantity: true }
         }
       }
     });
@@ -341,6 +355,7 @@ export class InventoryService {
         product: true,
         batch: true,
         user: true, // Include user who performed the movement
+        order: true, // Include order info for purchases
       },
       orderBy: {
         createdAt: 'desc',
@@ -459,6 +474,14 @@ export class InventoryService {
           resolve({ imported: count, errors });
         })
         .on('error', (err) => reject(err));
+    });
+  }
+
+  // --- Actualizar Ubicación de Lote ---
+  async updateBatchLocation(batchId: string, location: string) {
+    return this.prisma.batch.update({
+      where: { id: batchId },
+      data: { location }
     });
   }
 }

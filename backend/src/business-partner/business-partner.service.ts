@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma.service';
 
 @Injectable()
 export class BusinessPartnerService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(createDto: CreateBusinessPartnerDto) {
     // 1. Regla de Negocio: No duplicar RUC en la misma empresa
@@ -27,6 +27,7 @@ export class BusinessPartnerService {
         taxId: createDto.taxId,
         type: createDto.type,
         email: createDto.email,
+        phone: createDto.phone,
         address: createDto.address,
         companyId: createDto.companyId,
       },
