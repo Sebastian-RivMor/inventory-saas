@@ -78,41 +78,22 @@ export default function MovementsPage() {
     m.batch?.batchCode.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const exportToExcel = () => {
-    if (filteredMovements.length === 0) return;
+  const exportToExcel = async () => {
+    if (!user?.companyId) return;
 
-    // Crear cabeceras
-    const headers = ["Fecha", "Tipo", "SKU", "Producto", "Lote", "Cantidad", "P. Unit", "Total", "Usuario", "Referencia"];
-
-    // Convertir datos a filas CSV
-    const rows = filteredMovements.map(m => [
-      new Date(m.createdAt).toLocaleString(),
-      m.type,
-      m.product?.skuCode,
-      m.product?.description,
-      m.batch?.batchCode || 'N/A',
-      m.quantity,
-      m.unitPrice || 0,
-      m.totalPrice || 0,
-      m.user?.email,
-      m.orderId ? `Order: ${m.orderId}` : m.client || 'N/A'
-    ]);
-
-    // Construir contenido CSV
-    const csvContent = [
-      headers.join(","),
-      ...rows.map(row => row.map(val => `"${val}"`).join(","))
-    ].join("\n");
-
-    // Descargar archivo
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `Reporte_Movimientos_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      const blob = await InventoryService.downloadMovementsExcel(user.companyId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `Reporte_Movimientos_${new Date().toISOString().split('T')[0]}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error("Error exporting to Excel:", err);
+      alert("No se pudo generar el reporte Excel.");
+    }
   };
 
   return (

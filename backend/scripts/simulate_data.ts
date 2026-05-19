@@ -1,5 +1,5 @@
 
-import { PrismaClient, BPType, OrderType, OrderStatus, MovementType } from '@prisma/client';
+import { PrismaClient, BPType, OrderType, OrderStatus, MovementType, Product } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 const prisma = new PrismaClient();
@@ -48,7 +48,7 @@ async function main() {
         { skuCode: 'HEAD-WIRE-71', description: 'Headset Wireless 7.1 Surround', minStockLevel: 10 },
     ];
 
-    const dbProducts = [];
+    const dbProducts: Product[] = [];
     for (const p of products) {
         const product = await prisma.product.upsert({
             where: { companyId_skuCode: { companyId: COMPANY_ID, skuCode: p.skuCode } },

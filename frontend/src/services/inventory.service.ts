@@ -76,5 +76,19 @@ export const InventoryService = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return response.data;
+  },
+
+  downloadInventoryExcel: async (companyId: string) => {
+    const response = await api.get(`/inventory/export-excel?companyId=${companyId}`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  downloadMovementsExcel: async (companyId: string) => {
+    const response = await api.get(`/inventory/movements/export-excel?companyId=${companyId}`, {
+      responseType: 'blob',
+    });
+    return response.data;
   }
 };

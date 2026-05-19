@@ -47,6 +47,15 @@ export class InventoryController {
     res.send(csvString);
   }
 
+  // --- Reporte: Exportar Inventario a Excel ---
+  @Get('export-excel')
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="inventario.xlsx"')
+  async exportExcel(@Query('companyId') companyId: string, @Res() res: Response): Promise<void> {
+    const buffer = await this.inventoryService.exportInventoryToExcel(companyId);
+    res.send(buffer);
+  }
+
   // --- Reporte: Historial de Movimientos ---
   @Get('movements')
   getMovementHistory(
@@ -55,6 +64,15 @@ export class InventoryController {
     @Query('batchId') batchId?: string,
   ) {
     return this.inventoryService.getMovementHistory(companyId, productId, batchId);
+  }
+
+  // --- Reporte: Exportar Historial de Movimientos a Excel ---
+  @Get('movements/export-excel')
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="movimientos.xlsx"')
+  async exportMovementsExcel(@Query('companyId') companyId: string, @Res() res: Response): Promise<void> {
+    const buffer = await this.inventoryService.exportMovementsToExcel(companyId);
+    res.send(buffer);
   }
 
   // --- Reporte: Valoración de Inventario ---

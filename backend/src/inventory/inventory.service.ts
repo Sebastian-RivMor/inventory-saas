@@ -8,6 +8,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import * as fs from 'fs';
 import csv from 'csv-parser';
+import * as ExcelJS from 'exceljs';
 
 
 @Injectable()
@@ -483,6 +484,106 @@ export class InventoryService {
       where: { id: batchId },
       data: { location }
     });
+  }
+
+  // --- Exportar Movimientos a Excel ---
+  async exportMovementsToExcel(companyId: string): Promise<Buffer> {
+    const movements = await this.getMovementHistory(companyId);
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Historial de Movimientos');
+
+    worksheet.columns = [
+      { header: 'Fecha', key: 'date', width: 22 },
+      { header: 'Tipo', key: 'type', width: 12 },
+      { header: 'SKU', key: 'sku', width: 15 },
+      { header: 'Producto', key: 'product', width: 35 },
+      { header: 'Lote', key: 'batch', width: 20 },
+      { header: 'Cantidad', key: 'quantity', width: 12 },
+      { header: 'P. Unit', key: 'unitPrice', width: 12 },
+      { header: 'Total', key: 'totalPrice', width: 12 },
+      { header: 'Usuario', key: 'user', width: 25 },
+      { header: 'Referencia', key: 'reference', width: 25 },
+    ];
+
+    movements.forEach(m => {
+      worksheet.addRow({
+        date: m.createdAt.toLocaleString(),
+        type: m.type,
+        sku: m.product?.skuCode,
+        product: m.product?.description,
+        batch: m.batch?.batchCode || 'N/A',
+        quantity: Number(m.quantity),
+        unitPrice: m.unitPrice ? Number(m.unitPrice) : 0,
+        totalPrice: m.totalPrice ? Number(m.totalPrice) : 0,
+        user: m.user?.email || 'N/A',
+        reference: m.orderId ? `Orden: ${m.orderId}` : m.client || 'N/A',
+      });
+    });
+
+    // Estilo de cabecera
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFECECEC' }
+    };
+
+    return await workbook.xlsx.writeBuffer() as any as Buffer;
+  }
+
+  // --- Exportar Inventario a Excel ---
+  async exportInventoryToExcel(companyId: string): Promise<Buffer> {
+    const products = await this.findAllProducts(companyId);
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Inventario Actual');
+
+    worksheet.columns = [
+      { header: 'SKU', key: 'sku', width: 15 },
+      { header: 'Producto', key: 'description', width: 35 },
+      { header: 'Lote', key: 'batchCode', width: 20 },
+      { header: 'Stock', key: 'quantity', width: 12 },
+      { header: 'P. Unit', key: 'unitPrice', width: 12 },
+      { header: 'Valor Total', key: 'totalValue', width: 15 },
+      { header: 'Ubicación', key: 'location', width: 25 },
+      { header: 'Fecha Ingreso', key: 'entryDate', width: 20 },
+    ];
+
+    products.forEach(product => {
+      if (product.batches && product.batches.length > 0) {
+        product.batches.forEach(batch => {
+          worksheet.addRow({
+            sku: product.skuCode,
+            description: product.description,
+            batchCode: batch.batchCode,
+            quantity: Number(batch.quantity),
+            unitPrice: Number(batch.unitPrice),
+            totalValue: Number(batch.quantity) * Number(batch.unitPrice),
+            location: batch.location,
+            entryDate: batch.entryDate ? batch.entryDate.toLocaleString() : '',
+          });
+        });
+      } else {
+        worksheet.addRow({
+          sku: product.skuCode,
+          description: product.description,
+          batchCode: 'SIN STOCK',
+          quantity: 0,
+          unitPrice: 0,
+          totalValue: 0,
+          location: '',
+          entryDate: '',
+        });
+      }
+    });
+
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFECECEC' }
+    };
+
+    return await workbook.xlsx.writeBuffer() as any as Buffer;
   }
 }
 
